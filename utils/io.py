@@ -78,19 +78,15 @@ def read_h5(path):
 
 def read_probes(dir, probesfile='probes.dat', xyzfile='xyz.dat', out=None, dtype=np.float32):
     from itertools import islice
-
     dir = Path(dir)
-
     probesfile = dir / probesfile
     xyzfile = dir / xyzfile
-
     if out is None: out = dir / 'probes.pkl'
-
     # Load coords
     xyz = np.loadtxt(xyzfile, dtype=dtype, skiprows=1, usecols=(0, 1, 2))
     n = xyz.shape[0]
-
-    with open(probesfile) as f: 
+    print(f"Reading probes {probesfile}")
+    with open(probesfile) as f:
         headers = np.array([np.fromstring(line, sep=' ', dtype=dtype) for line in islice(f, 0, None, n+1)])
 
     m = int(headers[0, 1])
@@ -102,3 +98,4 @@ def read_probes(dir, probesfile='probes.dat', xyzfile='xyz.dat', out=None, dtype
 
     res = {'t': t, 'xyz': xyz, 'probes': dat_blocks}
     write_pkl(res, out)
+    return res

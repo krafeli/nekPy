@@ -215,8 +215,10 @@ class Mesh:
         Py = progression_ratio(self.Ly - k, Ny - 1, dh)
         Pin = progression_ratio(Lin - d, Nin - 1, dd)
 
-        gmsh.initialize(); gmsh.option.setNumber("General.Terminal", 0)
-
+        gmsh.initialize() 
+        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.option.setNumber("Mesh.RecombineAll", 1)
+        
         occ = gmsh.model.occ
         mod = gmsh.model
         point, line, carc = occ.addPoint, occ.addLine, occ.addCircleArc
@@ -422,6 +424,7 @@ class Mesh:
         # make all surfaces transfinite
         for S_i in [S_O, S_O1, S_O2, S_O3, S_O4, S_circ_tl, S_circ_tr, S_circ_br, S_circ_bl]:
             msh.setTransfiniteSurface(S_i)
+            msh.setRecombine(2, S_i)
 
         # meshing algorithm for non transfinite surfaces
         msh.setAlgorithm(2, S_TL, 8)

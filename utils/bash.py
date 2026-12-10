@@ -78,6 +78,25 @@ def copy(src, dst, overwrite=True):
         raise ValueError(f"Source is neither a file nor a directory: {src}")
     return dst
 
+
+def move(src, dst):
+    src = Path(src)
+    dst = Path(dst)
+
+    if not src.is_file():
+        raise FileNotFoundError(f"Source file not found: {src}")
+
+    if dst.is_dir():
+        dst = dst / src.name
+    else:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+
+    if dst.exists():
+        raise FileExistsError(f"Destination already exists: {dst}")
+
+    return Path(shutil.move(str(src), str(dst)))
+
+
 def mkdir(path, overwrite=False):
     path = Path(path)
 

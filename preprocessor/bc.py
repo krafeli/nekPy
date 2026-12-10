@@ -425,3 +425,28 @@ class BoundaryCondition:
         return self
 
 
+
+def kd99_to_xc(blfile, Rek_des, kd99_des):
+
+    bl = read_pkl(blfile)
+    x = bl["x"]
+    nu = 1.0 / bl["Re"]
+    ut_itp = interp1d(x, bl["ut"], axis=0)
+    d_itp = interp1d(x, bl["d"], axis=0)
+    d99_itp = interp1d(x, bl["d99"])
+    fct_itp = interp1d(x, bl["fct"])
+
+    def residual(xloc):
+        ut = ut_itp(xloc)
+        d = d_itp(xloc)
+        d99 = float(d99_itp(xloc))
+        fct = float(fct_itp(xloc))
+        kL = kd99_des * d99 / fct
+        dk = kd99_des * d99
+        ut_d = interp1d(d, ut,bounds_error=False, fill_value=(ut[0], ut[-1]))
+        uk = float(ut_d(dk))
+        # Difference from desired roughness Reynolds number
+        return uk * kL / nu - Rek_des
+
+    sol = root_scalar(residual, bracket=(x.min(), x.max()), method="brentq")
+    return sol.root

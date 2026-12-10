@@ -1,38 +1,45 @@
 from pathlib import Path
 from natsort import natsorted
+from decimal import Decimal
 
 from nekPy.launcher import Launcher
 from nekPy.preprocessor import PreProcessor
+from nekPy.preprocessor.bc import kd99_to_xc
 
-base = Path("/scratch/projects/hbi00065/3d/DU95W180/lx75")
-config = base / 'config'
+base   = Path("/scratch/projects/hbi00065/3d/DWG/lx75")
+config = Path("/scratch/projects/hbi00065/3d/config")
 
-bl = config / 'bl.pkl'
+bl = config / 'bl' / 'bl5DW4e6.pkl'
 slurm = config / 'run_clx.slurm'
 
-locs = [0.25]
-modes = ['blasius', 'blade']
-Reks = [2400.]
+modes = ['blade']
+Reks = [1200.]
+locs = [0.125]
 
-Lx1 = [10, 10, 6, 6, 6]
-Nodes = [192, 192, 16, 16, 16]
+#KD99 = [0.66216, 0.70754, 0.75375] # k/d99 for xc=0.05 (Rek550, 600, 650)
+#KD99 = [0.54219, 0.60818, 0.67489] # k/d99 for xc=0.08 (Rek550, 650, 750)
+#KD99 = [0.49926, 0.52186, 0.54435] # k/d99 for xc=0.15 (Rek700, 750, 800)
+#locs = [kd99_to_xc(bl, Rek, kd99) for (Rek, kd99) in zip(Reks, KD99)]
+#print(locs)
 
-eta = 1.0
+Lx1 = [8, 6, 6, 6, 6]
+Nodes = [64, 16, 16, 16, 16]
+eta = 2.0
 
 partition = 'cpu-clx'
 time = '12:00:00'
 account = 'hbi00065'
 
 for mode in modes:
+    #for i, (Rek, loc) in enumerate(zip(Reks, locs)):
     for i, Rek in enumerate(Reks):
         for loc in locs:
-            
-            loc_str = f"{loc:.2f}".replace('.', '')
+            loc_str = format(Decimal(str(loc)).normalize(), 'f').replace('.', '')
             eta_str = f"eta{eta:.2f}".replace('.','p')
             
-            #out = base / 'transition' / 'same_pert' / f"{mode}"/ f"xc{loc_str}"/ f"Rek{Rek:.0f}"
-            #out = base / 'sfd' / f"{mode}"/ f"xc{loc_str}"/ f"Rek{Rek:.0f}"
-            out = base / f"{mode}"/ f"xc{loc_str}"/ f"Rek{Rek:.0f}"
+            #out = base / 'transition' / 'pert' / f"{mode}"/ f"xc{loc_str}"/ f"Rek{Rek:.0f}"
+            out = base / f"{mode}"/ f"{eta_str}" / f"xc{loc_str}"/ f"Rek{Rek:.0f}"
+            
             job_name = f'Rek{Rek:.0f}_{loc:.2f}_{mode}'
             
             lx1, nodes = Lx1[i], Nodes[i]
@@ -44,32 +51,30 @@ for mode in modes:
             print(f'nodes={nodes}')
             print(f'out={out}\n')
 
-            pert_base = base / f"blasius" / f"xc005" / f'Rek{900.:.0f}'
-            pert_mean = natsorted(list(pert_base.glob('avgloc*.f*')))[-1]
-            pert_inst = natsorted(list(pert_base.glob('loc*.f*')))[-1]
+            # Perturbation files
+            #pert_base = base / f"{mode}" / f"xc{loc_str}" / f'Rek{900.:.0f}'
+            #pert_mean = natsorted(list(pert_base.glob('avgloc*.f*')))[-1]
+            #pert_inst = natsorted(list(pert_base.glob('loc*.f*')))[-1]
             
             additional_files = [
-                            #[pert_inst, 'pert_field0.f00001'], 
-                            #[pert_mean, 'avg_field0.f00001'], 
-                            [config / 'probes.xyz', 'probes.xyz']
-                            #[config / 'SFDD', 'SFDD']
+            #                [pert_inst, 'pert_field0.f00001'], 
+            #                [pert_mean, 'avg_field0.f00001'], 
+            #                [config / 'probes.xyz', 'probes.xyz']
                                 ]
             
             preproc = PreProcessor(out, 
                                 name='loc3', 
                                 usr=config / f'loc3_{mode}.usr', 
                                 par=config / f'loc3_{mode}.par',
-                                size= config / 'SIZE', 
+                                size=config / 'SIZE', 
                                 re2=config / f'loc3{eta_str}.re2', 
                                 ma2=config / f'loc3{eta_str}.ma2',
                                 additional_files=additional_files)
 
             preproc.parameters.set('GENERAL', 'startFrom', 0.0)
             preproc.parameters.set('GENERAL', 'writeInterval', 50.0)
-            
-            preproc.parameters.set('GENERAL', 'userParam02', 250.0)
-            preproc.parameters.set('GENERAL', 'userParam06', 500.0)
-
+            preproc.parameters.set('GENERAL', 'userParam02', 450.0)
+            preproc.parameters.set('GENERAL', 'userParam06', 700.0)
             preproc.parameters.set('VELOCITY', 'viscosity', -Rek)   # set Rek 
             
             """
@@ -82,6 +87,7 @@ for mode in modes:
             preproc.parameters.set('GENERAL', 'userParam06', min_stats)         # minimal runtime
             preproc.parameters.set('GENERAL', 'userParam15', injection_time)    # perturbation injection time
             preproc.parameters.set('GENERAL', 'userParam16', 1e-2)              # perturbation amplitdue
+            preproc.parameters.set('GENERAL', 'writeInterval', 25.0)
             """
             
             """

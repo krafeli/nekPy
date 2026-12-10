@@ -8,7 +8,7 @@ from skopt.callbacks import CheckpointSaver
 
 from nekPy.utils.io import write_json, write_pkl
 from nekPy.utils.bash import mkdir
-from nekPy.optimization.callbacks import ExpectedMinimumStopper, print_expected_optimum
+from nekPy.optimization.callbacks import ExpectedMinimumStopper
 
 
 
@@ -49,10 +49,13 @@ class Optimization():
 
         # Algorithm-specific options
         self.options = kwargs
-
+        
         self.total_time = 0.0
         self.iter_times = []
         self.start_time = None
+        
+        # extra evaluations to the objective that can be added manually to info.json
+        self.external_evaluations = []
 
     def __str__(self):
         return (
@@ -100,12 +103,15 @@ class Optimization():
 
         info = {"algorithm": self.algorithm,
                 "Nfeval": self.iters,
+                "x0": np.asarray(self.x0).tolist() if self.x0 is not None else None,
+                "y0": np.asarray(self.y0).tolist() if self.y0 is not None else None,
                 "X": [x.tolist() for x in self.all_vecs],
                 "J": self.all_objs,
                 "opt": {"it": self.best_it,
                         "X": self.best_vec.tolist() if self.best_vec is not None else None,
                         "J": self.best_obj
                         },
+            "external_evaluations": self.external_evaluations,
             "options": self.options,
             "time": {"start": self.start_time,
                      "total_hours": self.total_time,
@@ -152,7 +158,6 @@ class Optimization():
 
         callbacks =  [
             CheckpointSaver(self.outdir / "checkpoint.pkl", store_objective=False),
-            print_expected_optimum,
             ExpectedMinimumStopper(rel_tol=tol, save=self.outdir, patience=patience)
                      ]
 
@@ -187,6 +192,14 @@ class Optimization():
         write_pkl(result, str(self.outdir / "optres.pkl"))
         return result
 
+    def add_evaluation(self, x, J, name=None):
+        self.external_evaluations.append({
+            "name": name,
+            "X": np.asarray(x, dtype=float).tolist(),
+            "J": float(J)
+        })
+        self.save()
+    
     def expected_minimum(self):
         if self.algorithm == "bayesian":
             if self.result is None: 
