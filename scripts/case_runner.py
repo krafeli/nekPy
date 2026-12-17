@@ -23,7 +23,7 @@ locs = [0.125]
 #print(locs)
 
 Lx1 = [8, 6, 6, 6, 6]
-Nodes = [64, 16, 16, 16, 16]
+Nodes = [96, 16, 16, 16, 16]
 eta = 2.0
 
 partition = 'cpu-clx'
@@ -73,8 +73,8 @@ for mode in modes:
 
             preproc.parameters.set('GENERAL', 'startFrom', 0.0)
             preproc.parameters.set('GENERAL', 'writeInterval', 50.0)
-            preproc.parameters.set('GENERAL', 'userParam02', 450.0)
-            preproc.parameters.set('GENERAL', 'userParam06', 700.0)
+            preproc.parameters.set('GENERAL', 'userParam02', 375.0)
+            preproc.parameters.set('GENERAL', 'userParam06', 750.0)
             preproc.parameters.set('VELOCITY', 'viscosity', -Rek)   # set Rek 
             
             """

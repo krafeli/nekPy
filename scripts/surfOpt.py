@@ -5,18 +5,18 @@ print = functools.partial(print, flush=True)
 
 from nekPy.utils.misc import logger
 from nekPy.utils.bash import run_command, mkdir, move
-from nekPy.utils.io import write_json
+from nekPy.utils.io import write_workspace
 from nekPy.preprocessor import PreProcessor
 from nekPy.launcher import Launcher
 from nekPy.optimization import Optimization
 from nekPy.optimization.objectives import post_case, misfit
 
 config  = Path("/scratch/projects/hbi00065/3d/config/opt")
-outbase = Path("/scratch/projects/hbi00065/3d/DWG/opt")
-blfile  = config.parent / 'bl' / 'bl5DW4e6.pkl'
-obsfile = Path("/scratch/projects/hbi00065/3d/DWG/lx75/blade/xc0125/Rek1200/avg0.f00001")
+outbase = Path("/scratch/projects/hbi00065/3d/DU95W180/opt")
+blfile  = config.parent / 'bl' / 'bl0DU1e6.pkl'
+obsfile = Path("/scratch/projects/hbi00065/3d/DU95W180/lx75/blade/xc005/Rek1200/avg0.f00001")
 
-truth = {'Rek': 1200., 'xc': 0.125, 'eta': 1.0}
+truth = {'Rek': 1200., 'xc': 0.05, 'eta': 1.0}
 
 bounds = {
     'Rek': (300., 3000.),
@@ -24,16 +24,13 @@ bounds = {
     #'eta': (0.5,  2.5),
          }
 
-mode = len(bounds)
-keys = list(bounds.keys())
-name = '_'.join(['Cf_fitting'] +  keys)
+binning_resolution = 1.0
 
-out = outbase / str(mode) / name
-mkdir(out)
-log = logger(out)
+keys = list(bounds.keys())
+out = outbase / str(len(keys)) / '_'.join(['Cf_fitting_binned'] +  keys)
+mkdir(out); log = logger(out)
 
 opt = Optimization(out, bounds=list(bounds.values()), neval=75, tol=5e-2)
-
 
 def objective(x, opt, name=None):
     
@@ -47,24 +44,22 @@ def objective(x, opt, name=None):
     print(f"Setting up simulation...")
     outit = opt.outdir / (str(opt.iters) if name is None else name)
     
-    pre = PreProcessor(outit, usr=config/'loc3.usr', par=config/'loc3.par', size=config/'SIZE',
-                       #re2=config/'loc3.re2', 
-                       #ma2=config/'loc3.ma2'
-                       )
+    pre = PreProcessor(outit, usr=config/'loc3.usr', par=config/'loc3.par', size=config/'SIZE')
     
     print(f"Generating mesh (eta={eta:.2f})...")
     pre.generate_mesh(k=1., eta=eta, 
-                      Lx=75., Ly=10., Lz=20., Lin=15.,
+                      Lx=75., Ly=10., Lz=20.+5.*eta, Lin=15.,
                       size_k = 0.075 + (eta / 0.5) * 0.025,
-                      size_x = 1.10,
+                      size_x = 1.25,
                       size_y = 1.00,
                       size_z = 0.75,
                       size_yk= 0.15, 
                       )
+    
     print(F"Computing connectivity map...")
     pre.msh2nek(periodic_pairs=[(3, 4)])
     print(f"Setting parameters (Rek={Rek:.0f})...")
-    pre.parameters.set('VELOCITY', 'viscosity', -Rek)
+    pre.parameters.set('VELOCITY', 'viscosity', -Rek)    
     print(f"Generating BCs and IC (xc={xloc:.2f})...")
     pre.generate_bc(blfile, mode='blade', loc=xloc, Lin=15.)
     pre.generate_ic(blfile, loc=xloc,     Lin=15., Lout=75.)
@@ -87,15 +82,17 @@ def objective(x, opt, name=None):
 
     # compute the function value
     _, sim_res_post = post_case(sim_res, verbose=False) 
-    J = misfit(sim_res_post, obs_res_post, bounds=[10., 60., -7.5, 7.5])
+    J = misfit(sim_res_post, obs_res_post, bounds=[10., 60., -7.5, 7.5], resolution=binning_resolution)
     
     # cleanup
     run_command('rm -rf obj/ build.log *.msh run.sh makenek.log makefile done.flag *loc30.f*', outit)
     print(f"Obtained function value: J({params})={J}")
     return J
 
+# save current config
+write_workspace(globals(), out / 'config.json')
+
 print(datetime.datetime.now().isoformat(timespec='seconds', sep=' '))
-write_json(truth, out / 'truth.json')
 
 print(f"Postprocessing observed field {obsfile.name}...")
 _, obs_res_post = post_case(obsfile, verbose=False)

@@ -6,30 +6,45 @@ import json
 import numpy as np
 from pathlib import Path
 
+class Encoder(json.JSONEncoder):
+    def default(self, obj):
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+        if isinstance(obj, np.integer):
+            return int(obj)
+        if isinstance(obj, np.floating):
+            return float(obj)
+        if isinstance(obj, np.bool_):
+            return bool(obj)
+        if isinstance(obj, Path):
+            return str(obj)
+        return super().default(obj)
+
 def write_json(obj, path):
-
-    class NumpyEncoder(json.JSONEncoder):
-        def default(self, obj):
-            if isinstance(obj, np.ndarray):
-                return obj.tolist()
-            if isinstance(obj, np.integer):
-                return int(obj)
-            if isinstance(obj, np.floating):
-                return float(obj)
-            if isinstance(obj, np.bool_):
-                return bool(obj)
-            return super().default(obj)
-
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as f:
-        json.dump(obj, f, indent=2, ensure_ascii=False, cls=NumpyEncoder)
+        json.dump(obj, f, indent=2, ensure_ascii=False, cls=Encoder)
+
 
 def read_json(path):
     path = Path(path)
     with path.open("r", encoding="utf-8") as f:
         return json.load(f)
 
+def write_workspace(namespace, path):
+    workspace = {}
+    for k, v in namespace.items():
+        if k.startswith("_"):
+            continue
+        try:
+            json.dumps(v, cls=Encoder)
+            workspace[k] = v
+        except (TypeError, ValueError):
+            continue
+    write_json(workspace, path)
+    return workspace
+    
 def write_pkl(obj, path, protocol=pickle.HIGHEST_PROTOCOL, compress=False):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
