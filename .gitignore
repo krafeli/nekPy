@@ -29,3 +29,9 @@ dist/
 # Operating systems
 .DS_Store
 Thumbs.db
+
+# logs
+*log.txt
+
+# slurm
+*.slurm
