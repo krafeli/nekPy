@@ -50,7 +50,10 @@ class BoundaryCondition:
         self.d99L = None
         self.d99k = None
         self.kd99 = None
-
+        self.Ui_loc = None
+        self.d99_loc = None
+        self.kd99_loc = None
+        
         # Blade
         self.sin = None
         self.xin = None
@@ -185,12 +188,18 @@ class BoundaryCondition:
                 print(f"x_in     = {self.xin:.6f}L")
                 print(f"x_in_loc = {x_in_loc:.1f}k")
 
-
-
             self.d99L = d99_c / fct
             self.kd99 = self.kL / self.d99L
             self.d99k = self.d99L / self.kL
-
+            
+            # get boundary layer thickness with local U_inf
+            Ui_loc  = interp1d(d_itp(loc) / fct / self.kL, ut_itp(loc))(self.h) / self.uk
+            d99_loc_idx = np.where(ut_itp(loc)/self.uk >= 0.99 * Ui_loc)[0][0]
+            d99_loc = d_c[d99_loc_idx] / fct / self.kL
+            self.Ui_loc = Ui_loc
+            self.d99_loc = d99_loc
+            self.kd99_loc = 1./self.d99_loc
+            
             print("Writing inflow and top data...")
             fct_in = float(fct_itp(self.xin))
             ut_in = ut_itp(self.xin) / self.uk
@@ -277,18 +286,15 @@ class BoundaryCondition:
             self.sloc = float(s_itp(loc))
             self.Ui = float(U_itp(loc))
             fct = float(fct_itp(loc))
-
-            u = ut_itp(loc)
-            eta = d_itp(loc) / fct
+            ut_c = ut_itp(loc)
+            d_c = d_itp(loc)
+            
+            u = ut_c
+            eta = d_c / fct
+            
             self.d99L = float(d99_itp(loc)) / fct
             self.Ue = float(np.interp(self.d99L, eta, u))
-
-            #imax = np.argmax(u)
-            #dmax = eta[imax]
-            #Edge velocity = mean of all velocities after the maximum
-            #self.Ue = np.mean(u[eta > dmax])
-            #self.d99L = eta[np.where(u >= 0.99 * self.Ue)[0][0]]
-
+            
             Rek = eta * u / nu
             ki = np.where(Rek >= Rek_des)[0][0]
 
@@ -296,7 +302,15 @@ class BoundaryCondition:
             self.uk = np.interp(self.kL, eta, u)
             self.d99k = self.d99L / self.kL
             self.kd99 = self.kL / self.d99L
-
+            
+            # get boundary layer thickness with local U_inf
+            Ui_loc  = interp1d(d_itp(loc) / fct / self.kL, ut_itp(loc))(self.h) / self.uk
+            d99_loc_idx = np.where(ut_itp(loc)/self.uk >= 0.99 * Ui_loc)[0][0]
+            d99_loc = d_c[d99_loc_idx] / fct / self.kL
+            self.Ui_loc = Ui_loc
+            self.d99_loc = d99_loc
+            self.kd99_loc = 1./self.d99_loc
+            
             def blasius_mse(x_shifted):
                 fct_shifted = np.sqrt(self.Ue / (nu * x_shifted))
                 etab_shifted = etab_raw / fct_shifted
@@ -393,6 +407,9 @@ class BoundaryCondition:
                 "d99L": self.d99L,
                 "d99k": self.d99k,
                 "kd99": self.kd99,
+                "Ui_loc": self.Ui_loc,
+                "d99_loc": self.d99_loc,
+                "kd99_loc": self.kd99_loc
             }
 
             if self.mode == "blade":

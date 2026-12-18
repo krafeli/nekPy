@@ -21,13 +21,13 @@ truth = {'Rek': 1200., 'xc': 0.05, 'eta': 1.0}
 bounds = {
     'Rek': (300., 3000.),
     #'xc' : (0.05, 0.25),
-    #'eta': (0.5,  2.5),
+    'eta': (0.5,  2.5),
          }
 
-binning_resolution = 1.0
+binning_resolution = None
 
 keys = list(bounds.keys())
-out = outbase / str(len(keys)) / '_'.join(['Cf_fitting_binned'] +  keys)
+out = outbase / str(len(keys)) / '_'.join(['Cf_fitting'] +  keys)
 mkdir(out); log = logger(out)
 
 opt = Optimization(out, bounds=list(bounds.values()), neval=75, tol=5e-2)
