@@ -39,11 +39,8 @@ def reverse_progression(heights):
     reversed_heights[-1] = 1.0
     return reversed_heights
 
-
 class Mesh:
-
-    def __init__(self, mshfile=None, outfile=None, k=None, eta=None, Lx=None, Ly=None, Lz=None, Lin=15,
-        size_k=1/6, size_x=0.8, size_yk=0.12, size_y=0.75, size_z=None, size_in=1.20, d=None, STEP=0.05):
+    def __init__(self, mshfile=None, outfile=None, k=None, eta=None, Lx=None, Ly=None, Lz=None, Lin=15, size_k=1/6, size_x=0.8, size_yk=0.12, size_y=0.75, size_z=None, size_in=1.20, Px=None, Pw=None, Py=None, Pz=None, d=None, STEP=0.05):
 
         if mshfile is None and outfile is None:
             raise ValueError("Provide either mshfile or outfile")
@@ -56,19 +53,26 @@ class Mesh:
             self.outfile = Path(outfile)
             self.mshfile = self.outfile
 
+        # dimensions
         self.k = k
         self.eta = eta
         self.Lx = Lx
         self.Ly = Ly
         self.Lz = Lz
         self.Lin = Lin
-
+        # mesh element size
         self.size_k = size_k
         self.size_x = size_x
         self.size_yk = size_yk
         self.size_y = size_y
         self.size_z = self.size_x*0.6 if size_z is None else size_z
         self.size_in = size_in
+        # progression ratios
+        self.Px = Px
+        self.Pw = Pw
+        self.Py = Py
+        self.Pz = Pz
+        
         self.d = d
         self.STEP = STEP
 
@@ -90,6 +94,10 @@ class Mesh:
             if self.size_y == 0.75: self.size_y = config.get("size_y", self.size_y)
             if self.size_z is None: self.size_z = config.get("size_z", self.size_x*0.6)
             if self.size_in == 1.20: self.size_in = config.get("size_in", self.size_in)
+            if self.Px is None: self.Px = config.get("Px", self.Px)
+            if self.Pw is None: self.Pw = config.get("Pw", self.Pw)
+            if self.Py is None: self.Py = config.get("Py", self.Py)
+            if self.Pz is None: self.Pz = config.get("Pz", self.Pz)
             if self.d is None: self.d = config.get("d")
 
     def __str__(self):
@@ -137,6 +145,10 @@ class Mesh:
             size_y=self.size_y,
             size_z=self.size_z,
             size_in=self.size_in,
+            Px=self.Px,
+            Pw=self.Pw,
+            Py=self.Py,
+            Pz=self.Pz,
             d=dc
         )
         try: return probe.generate(probe=True)
@@ -204,15 +216,15 @@ class Mesh:
         Nr = int((ra-rk) / self.size_k) + 2
 
         # Progressions
-        Pr = 1.25                               # radial circle progression
-        Pw = 1.2                                # progression at wall until y=k
+        Pr = 1.25                                       # radial circle progression
+        Pw = self.Pw if self.Pw is not None else 1.2    # progression at wall until y=k
 
         dd = d / (3 + 1.5*dk)
         dh = k / Nh
-        # progression ratios are chosen so the first element matches the target sizes
-        Px = progression_ratio(Lx - Lin - d, Nx - 1, dd)
-        Pz = progression_ratio((Lz - d) / 2.0, Nz - 1, dd)
-        Py = progression_ratio(self.Ly - k, Ny - 1, dh)
+        # Progression ratios
+        Px = self.Px if self.Px is not None else progression_ratio(Lx - Lin - d, Nx - 1, dd)
+        Py = self.Py if self.Py is not None else progression_ratio(self.Ly - k, Ny - 1, dh)
+        Pz = self.Pz if self.Pz is not None else progression_ratio((Lz - d) / 2.0, Nz - 1, dd)
         Pin = progression_ratio(Lin - d, Nin - 1, dd)
 
         gmsh.initialize() 
@@ -550,7 +562,8 @@ class Mesh:
                 "dd": dd,
                 "Nr": Nr,
                 "Pin": Pin,
-                "Pout": Px,
+                "Px": Px,
+                "Pw": Pw,
                 "Pri": 1.25,
                 "Py": Py,
                 "Pz": Pz,
@@ -565,4 +578,3 @@ class Mesh:
         gmsh.finalize()
 
         return self
-

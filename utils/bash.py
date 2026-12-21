@@ -97,7 +97,7 @@ def move(src, dst):
     return Path(shutil.move(str(src), str(dst)))
 
 
-def mkdir(path, overwrite=False):
+def mkdir(path, overwrite=False, exist_ok=True):
     path = Path(path)
 
     if path.exists():
@@ -105,8 +105,6 @@ def mkdir(path, overwrite=False):
             raise FileExistsError(f"Path exists and is not a directory: {path}")
         if overwrite:
             shutil.rmtree(path)
-        else:
-            return path
 
-    path.mkdir(parents=True, exist_ok=True)
+    path.mkdir(parents=True, exist_ok=exist_ok)
     return path

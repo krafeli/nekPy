@@ -36,14 +36,20 @@ def post_case(path, nu=None, h=0.05, recompute=False, **kwargs):
     write_pkl(fields, out_path)
     return fields, out_path
 
-
 def bin2d(A, n):
-    n0, n1 = (A.shape[0] // n) * n, (A.shape[1] // n) * n
-    return np.nanmean(A[:n0, :n1].reshape(n0 // n, n, n1 // n, n), axis=(1, 3))
+    m0 = A.shape[0] % n
+    m1 = A.shape[1] % n
+    i0, i1 = m0 // 2, m1 // 2
+    A = A[i0:A.shape[0] - (m0 - i0),
+          i1:A.shape[1] - (m1 - i1)]
+    n0, n1 = A.shape
+    return np.nanmean(A.reshape(n0 // n, n, n1 // n, n), axis=(1, 3))
 
 def bin1d(a, n):
-    n0 = (a.size // n) * n
-    return np.nanmean(a[:n0].reshape(n0 // n, n), axis=1)
+    m = a.size % n
+    i = m // 2
+    a = a[i:a.size - (m - i)]
+    return np.nanmean(a.reshape(-1, n), axis=1)
 
 def common_grid(X, Z, F, xq, zq):
     x, z = X[:, 0], Z[0, :]
@@ -65,6 +71,13 @@ def misfit(Cfpth, Cfobspth, bounds, normalize=True, resolution=None):
     Cf0, Cfl0 = np.asarray(dat0['Cf']), np.asarray(dat0['Cfl'])
     nu0 = dat0['nu']
     
+    # common grid bounds
+    x1, x2, z1, z2 = bounds
+    x1c = max(X[:, 0].min(), X0[:, 0].min())
+    x2c = min(X[:, 0].max(), X0[:, 0].max())
+    z1c = max(Z[0, :].min(), Z0[0, :].min())
+    z2c = min(Z[0, :].max(), Z0[0, :].max())
+    
     # pixel binning
     if resolution is not None:
         h, h0 = np.mean(np.diff(X[:, 0])), np.mean(np.diff(X0[:, 0]))
@@ -84,18 +97,10 @@ def misfit(Cfpth, Cfobspth, bounds, normalize=True, resolution=None):
     if normalize: Cf  /= Cfl[:, None]
     if normalize: Cf0 /= Cfl0[:, None]
     
-    
-    # common comparision domain and grid
-    x1, x2, z1, z2 = bounds
     if resolution is not None:
         h = resolution
     else:
         h = max(np.mean(np.diff(X[:, 0])), np.mean(np.diff(X0[:, 0])))
-    
-    x1c = min(X[:, 0].min(), X0[:, 0].min())
-    x2c = max(X[:, 0].max(), X0[:, 0].max())
-    z1c = min(Z[0, :].min(), Z0[0, :].min())
-    z2c = max(Z[0, :].max(), Z0[0, :].max())
     
     xc = np.linspace(x1c, x2c, int(round((x2c - x1c) / h)) + 1)
     zc = np.linspace(z1c, z2c, int(round((z2c - z1c) / h)) + 1)
@@ -107,7 +112,7 @@ def misfit(Cfpth, Cfobspth, bounds, normalize=True, resolution=None):
     mask = ((Xc >= x1) & (Xc <= x2) & (Zc >= z1) & (Zc <= z2))
     
     # normalize by far field
-    J = np.nanmean((Cfc[mask] - Cf0c[mask]) ** 2) / np.mean(Cf0c[mask] ** 2)
+    J = np.nanmean((Cfc[mask] - Cf0c[mask]) ** 2) / np.nanmean(Cf0c[mask] ** 2)
 
     # plotting
     D = Cfc - Cf0c
