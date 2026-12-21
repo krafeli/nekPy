@@ -28,7 +28,7 @@ binning_resolution = None
 J_bounds = [10., 60., -7.5, 7.5]
 
 # Directory handling
-identifier = 'Cf_fitting_lx1'
+identifier = 'Cf_fitting_lx1_dx'
 keys = list(bounds.keys())
 obs_name = f"Rek{truth['Rek']:.0f}xc{truth['xc']:.2f}" + f"eta{truth['eta']:.1f}"
 out = outbase / str(len(keys)) / obs_name / '_'.join([identifier] +  keys)
